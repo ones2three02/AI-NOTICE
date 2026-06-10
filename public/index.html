@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI-Notice — 智能体挂起手机推送通知控制中心</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="background-decor">
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+  </div>
+
+  <div class="app-container">
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-icon">🔔</span>
+        <h1>AI-Notice</h1>
+      </div>
+      <p class="subtitle">Codex Antigravity 挂起状态手机通知系统</p>
+    </header>
+
+    <main class="app-grid">
+      <!-- Left Panel: Status and Config -->
+      <div class="panel-left">
+        <!-- Service Status Card -->
+        <section class="card glass-card status-card">
+          <div class="card-header">
+            <h2>服务状态</h2>
+            <div id="service-badge" class="badge badge-inactive">获取中...</div>
+          </div>
+          <div class="status-details">
+            <div class="status-item">
+              <span class="label">LaunchAgent 载入:</span>
+              <span id="service-loaded" class="value">-</span>
+            </div>
+            <div class="status-item">
+              <span class="label">进程 PID:</span>
+              <span id="service-pid" class="value">-</span>
+            </div>
+            <div class="status-item">
+              <span class="label">日志保存:</span>
+              <span class="value">~/.ai-notice-logs/</span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button id="btn-install" class="btn btn-primary">安装并启动开机自启</button>
+            <button id="btn-uninstall" class="btn btn-danger hidden">卸载自启服务</button>
+            <button id="btn-start" class="btn btn-secondary hidden">启动</button>
+            <button id="btn-stop" class="btn btn-secondary hidden">停止</button>
+          </div>
+        </section>
+
+        <!-- Configuration Card -->
+        <section class="card glass-card config-card">
+          <h2>推送渠道配置</h2>
+          <form id="config-form">
+            <!-- Port -->
+            <div class="form-group">
+              <label for="config-port">Web 控制台端口</label>
+              <input type="number" id="config-port" required value="3344">
+            </div>
+
+            <!-- Delay -->
+            <div class="form-group">
+              <label for="config-delay">检测判定延迟 (毫秒)</label>
+              <input type="number" id="config-delay" required value="1500" min="500" max="10000">
+              <small class="help-text">Antigravity 遇到 tool_calls 之后挂起超过该时间则触发手机推送</small>
+            </div>
+
+            <hr class="divider">
+
+            <!-- Bark -->
+            <div class="channel-group">
+              <div class="channel-header">
+                <label class="switch">
+                  <input type="checkbox" id="chan-bark-enabled">
+                  <span class="slider"></span>
+                </label>
+                <h3>Bark (iOS 推荐)</h3>
+              </div>
+              <div class="channel-fields hidden-fields">
+                <div class="form-group">
+                  <label for="chan-bark-url">Bark 推送链接或 Key</label>
+                  <input type="text" id="chan-bark-url" placeholder="https://api.day.app/YOUR_KEY/ 或 仅填 Key">
+                </div>
+              </div>
+            </div>
+
+            <!-- PushDeer -->
+            <div class="channel-group">
+              <div class="channel-header">
+                <label class="switch">
+                  <input type="checkbox" id="chan-pushdeer-enabled">
+                  <span class="slider"></span>
+                </label>
+                <h3>PushDeer (iOS/安卓)</h3>
+              </div>
+              <div class="channel-fields hidden-fields">
+                <div class="form-group">
+                  <label for="chan-pushdeer-key">PushKey</label>
+                  <input type="text" id="chan-pushdeer-key" placeholder="填入 PushKey">
+                </div>
+              </div>
+            </div>
+
+            <!-- ServerChan -->
+            <div class="channel-group">
+              <div class="channel-header">
+                <label class="switch">
+                  <input type="checkbox" id="chan-serverchan-enabled">
+                  <span class="slider"></span>
+                </label>
+                <h3>Server酱 (微信推送)</h3>
+              </div>
+              <div class="channel-fields hidden-fields">
+                <div class="form-group">
+                  <label for="chan-serverchan-key">SendKey</label>
+                  <input type="text" id="chan-serverchan-key" placeholder="填入 SCT 开头的 SendKey">
+                </div>
+              </div>
+            </div>
+
+            <!-- Webhook -->
+            <div class="channel-group">
+              <div class="channel-header">
+                <label class="switch">
+                  <input type="checkbox" id="chan-webhook-enabled">
+                  <span class="slider"></span>
+                </label>
+                <h3>自定义 Webhook</h3>
+              </div>
+              <div class="channel-fields hidden-fields">
+                <div class="form-group">
+                  <label for="chan-webhook-url">Webhook URL</label>
+                  <input type="url" id="chan-webhook-url" placeholder="https://your-api.com/endpoint">
+                </div>
+                <div class="form-group">
+                  <label for="chan-webhook-method">请求方法</label>
+                  <select id="chan-webhook-method">
+                    <option value="POST">POST (JSON)</option>
+                    <option value="GET">GET (Query String)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="btn-save-config" class="btn btn-save">保存配置</button>
+              <button type="button" id="btn-test-push" class="btn btn-test">发送测试消息</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Right Panel: Live Logs -->
+      <div class="panel-right">
+        <section class="card glass-card log-card">
+          <div class="log-header">
+            <h2>运行日志 & 活动脉冲</h2>
+            <div class="log-status">
+              <span class="pulse-dot"></span>
+              <span id="log-connection-status">正在连接日志流...</span>
+            </div>
+          </div>
+          <div class="terminal-container">
+            <div class="terminal-header">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+              <span class="terminal-title">bash — ai-notice daemon</span>
+            </div>
+            <div id="terminal-output" class="terminal-body">
+              <div class="log-line system-line">[SYSTEM] 欢迎使用 AI-Notice，正在接收运行日志...</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    
+    <footer class="app-footer">
+      <p>AI-Notice &copy; 2026. Designed for Codex Antigravity workflows.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
