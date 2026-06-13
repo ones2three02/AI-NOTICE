@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { execSync } from 'child_process';
 import path from 'path';
 import { loadConfig } from './config.js';
 import { sendNotification } from './notifier.js';
@@ -26,6 +27,8 @@ export class AntigravityMonitor {
   private buffer = '';
   private pendingSteps = new Map<number, { timer: NodeJS.Timeout; logLine: LogLine }>();
   private checkInterval: NodeJS.Timeout | null = null;
+  private dbPendingSteps = new Map<string, { timer: NodeJS.Timeout; stepType: number; permLen: number }>();
+  private dbCheckInterval: NodeJS.Timeout | null = null;
   
   // Callback to push events to Web UI
   public onEvent: ((event: { type: string; message: string; timestamp: number; data?: any }) => void) | null = null;
@@ -40,15 +43,27 @@ export class AntigravityMonitor {
     this.checkInterval = setInterval(() => {
       this.scanAndSwitchConvo();
     }, 5000);
+
+    // Check DB status every 500ms
+    this.dbCheckInterval = setInterval(() => {
+      this.checkDbStatus();
+    }, 500);
   }
 
   public stop(): void {
     if (this.checkInterval) {
       clearInterval(this.checkInterval);
     }
+    if (this.dbCheckInterval) {
+      clearInterval(this.dbCheckInterval);
+    }
     this.stopWatcher();
     this.pendingSteps.forEach(item => clearTimeout(item.timer));
     this.pendingSteps.clear();
+    
+    this.dbPendingSteps.forEach(item => clearTimeout(item.timer));
+    this.dbPendingSteps.clear();
+    
     console.log('Antigravity Monitor stopped.');
   }
 
@@ -65,15 +80,14 @@ export class AntigravityMonitor {
       this.log('Conversations directory not found: ' + convDir, 'warn');
       return;
     }
-
     try {
       const files = fs.readdirSync(convDir)
-        .filter(f => f.endsWith('.pb'))
+        .filter(f => f.endsWith('.pb') || f.endsWith('.db'))
         .map(f => {
           const filePath = path.join(convDir, f);
           const stat = fs.statSync(filePath);
           return {
-            id: path.basename(f, '.pb'),
+            id: f.replace(/\.(pb|db)$/, ''),
             mtime: stat.mtime
           };
         })
@@ -238,14 +252,15 @@ export class AntigravityMonitor {
   }
 
   private async triggerPush(log: LogLine): Promise<void> {
+    const config = loadConfig();
     const step = log.step_index;
     const tools = log.tool_calls || [];
     
-    let title = 'Antigravity 需要您的确认';
-    let body = `在第 ${step} 步卡住了，等待您的确认授权。`;
-
+    const toolNames = tools.map(t => t.name).join(', ');
+    
+    let details = '无详细工具调用';
     if (tools.length > 0) {
-      const details = tools.map(t => {
+      details = tools.map(t => {
         if (t.name === 'run_command') {
           return `命令: ${t.args?.CommandLine || '未知'}`;
         }
@@ -257,9 +272,30 @@ export class AntigravityMonitor {
         }
         return `工具: ${t.name}`;
       }).join('\n');
-      
-      body = `等待您的确认：\n${details}`;
     }
+
+    const time = new Date().toLocaleString('zh-CN', { hour12: false });
+    const session = this.activeConvoId || '未知会话';
+    const source = '日志流监听';
+    const hasQuestion = tools.some(t => t.name === 'ask_question');
+    const status = hasQuestion ? '等待回答提问' : '等待授权批准';
+
+    const titleTemplate = config.templates?.titleTemplate || 'Antigravity 需要您的确认';
+    const bodyTemplate = config.templates?.bodyTemplate || '在第 {step} 步卡住了，等待您的确认授权。详情如下：\n{details}';
+
+    const parseTemplate = (tmpl: string) => {
+      return tmpl
+        .replace(/{step}/g, String(step))
+        .replace(/{tools}/g, toolNames)
+        .replace(/{details}/g, details)
+        .replace(/{time}/g, time)
+        .replace(/{session}/g, session)
+        .replace(/{source}/g, source)
+        .replace(/{status}/g, status);
+    };
+
+    const title = parseTemplate(titleTemplate);
+    const body = parseTemplate(bodyTemplate);
 
     this.log(`[PUSH TRIGGERED] ${title} - ${body.replace(/\n/g, ' ')}`, 'info');
     
@@ -275,6 +311,136 @@ export class AntigravityMonitor {
 
     const results = await sendNotification(title, body);
     this.log(`Push results: ${JSON.stringify(results)}`, 'info');
+  }
+
+  private checkDbStatus(): void {
+    const convDir = path.join(AG_DIR, 'conversations');
+    if (!fs.existsSync(convDir)) return;
+
+    try {
+      const files = fs.readdirSync(convDir)
+        .filter(f => f.endsWith('.db'));
+
+      for (const file of files) {
+        const convoId = file.replace(/\.db$/, '');
+        const dbFile = path.join(convDir, file);
+
+        // Limit scanning to databases modified in the last 2 hours
+        const stat = fs.statSync(dbFile);
+        const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+        if (stat.mtime.getTime() < twoHoursAgo) {
+          continue;
+        }
+
+        this.checkSingleDbStatus(convoId, dbFile);
+      }
+    } catch (err: any) {
+      this.log(`Error in checkDbStatus scanning directory: ${err.message || err}`, 'error');
+    }
+  }
+
+  private checkSingleDbStatus(convoId: string, dbFile: string): void {
+    try {
+      const cmd = `/usr/bin/sqlite3 "${dbFile}" "SELECT idx, step_type, status, LENGTH(permissions) FROM steps ORDER BY idx DESC LIMIT 1;"`;
+      const output = execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] }).trim();
+      if (!output) return;
+
+      const [idxStr, stepTypeStr, statusStr, permLenStr] = output.split('|');
+      const idx = parseInt(idxStr, 10);
+      const stepType = parseInt(stepTypeStr, 10);
+      const status = parseInt(statusStr, 10);
+      const permLen = permLenStr ? parseInt(permLenStr, 10) : 0;
+
+      const isPendingPermission = (status === 2 && permLen > 0);
+      const isPendingInteractive = (status === 9 && stepType !== 15);
+      const isConfirmationRequired = isPendingPermission || isPendingInteractive;
+
+      const mapKey = `${convoId}_${idx}`;
+
+      if (isConfirmationRequired) {
+        if (!this.dbPendingSteps.has(mapKey)) {
+          this.log(`[DB Scan] Detected pending step ${idx} in Convo ${convoId} (Type ${stepType}, Status ${status}, PermLen ${permLen}). Setting delay detector.`, 'info');
+          
+          const delay = loadConfig().delayMs || 1500;
+          const timer = setTimeout(() => {
+            if (this.dbPendingSteps.has(mapKey)) {
+              this.triggerDbPush(convoId, idx, stepType, permLen);
+            }
+          }, delay);
+
+          this.dbPendingSteps.set(mapKey, { timer, stepType, permLen });
+        }
+      } else {
+        // Clear all timers for steps less than or equal to current step idx in THIS convo
+        for (const [pKey, item] of this.dbPendingSteps.entries()) {
+          if (pKey.startsWith(`${convoId}_`)) {
+            const pIdx = parseInt(pKey.split('_')[1], 10);
+            if (pIdx <= idx) {
+              this.log(`[DB Scan] Step ${pIdx} completed/cancelled in Convo ${convoId} (detected at Idx ${idx}, Status ${status}). Cancelling push.`, 'info');
+              clearTimeout(item.timer);
+              this.dbPendingSteps.delete(pKey);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      // Ignore random SQLite busy/locked errors
+    }
+  }
+
+  private async triggerDbPush(convoId: string, idx: number, stepType: number, permLen: number): Promise<void> {
+    const config = loadConfig();
+    const titleTemplate = config.templates?.titleTemplate || 'Antigravity 需要您的确认';
+    const bodyTemplate = config.templates?.bodyTemplate || '在第 {step} 步卡住了，等待您的确认授权。详情如下：\n{details}';
+
+    let details = '正在请求敏感工具或交互确认，请到电脑前查看并授权。';
+    let toolName = '交互确认';
+    if (stepType === 138) {
+      details = '卡在 [提问] 界面，等待您的选择或回答。';
+      toolName = '提问';
+    } else if (stepType === 21) {
+      details = '正在请求执行敏感终端命令，等待您的二次确认。';
+      toolName = '命令执行';
+    } else if (stepType === 31) {
+      details = '正在请求访问外部网络 URL，等待您的授权确认。';
+      toolName = '网络请求';
+    } else if (permLen > 0) {
+      details = '正在请求执行敏感命令或文件写入权限，等待您的确认。';
+      toolName = '权限请求';
+    }
+
+    const time = new Date().toLocaleString('zh-CN', { hour12: false });
+    const session = convoId;
+    const source = '数据库轮询';
+    const status = stepType === 138 ? '等待回答提问' : '等待授权批准';
+
+    const parseTemplate = (tmpl: string) => {
+      return tmpl
+        .replace(/{step}/g, String(idx))
+        .replace(/{tools}/g, toolName)
+        .replace(/{details}/g, details)
+        .replace(/{time}/g, time)
+        .replace(/{session}/g, session)
+        .replace(/{source}/g, source)
+        .replace(/{status}/g, status);
+    };
+
+    const title = parseTemplate(titleTemplate);
+    const body = parseTemplate(bodyTemplate);
+
+    this.log(`[DB PUSH TRIGGERED] ${title} - ${body.replace(/\n/g, ' ')}`, 'info');
+    
+    if (this.onEvent) {
+      this.onEvent({
+        type: 'push_sent',
+        message: body,
+        timestamp: Date.now(),
+        data: { step_index: idx, stepType, permLen, convoId }
+      });
+    }
+
+    const results = await sendNotification(title, body);
+    this.log(`DB Push results: ${JSON.stringify(results)}`, 'info');
   }
 
   private log(message: string, level: 'info' | 'warn' | 'error' | 'debug' = 'info'): void {

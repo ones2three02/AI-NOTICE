@@ -5,18 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI-Notice — 智能体挂起手机推送通知控制中心</title>
   <link rel="stylesheet" href="style.css">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
-  <div class="background-decor">
-    <div class="glow-orb orb-1"></div>
-    <div class="glow-orb orb-2"></div>
-  </div>
-
   <div class="app-container">
     <header class="app-header">
       <div class="logo">
-        <span class="logo-icon">🔔</span>
+        <span class="logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 2.2rem; height: 2.2rem; display: block;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+        </span>
         <h1>AI-Notice</h1>
       </div>
       <p class="subtitle">Codex Antigravity 挂起状态手机通知系统</p>
@@ -25,131 +21,184 @@
     <main class="app-grid">
       <!-- Left Panel: Status and Config -->
       <div class="panel-left">
-        <!-- Service Status Card -->
-        <section class="card glass-card status-card">
-          <div class="card-header">
-            <h2>服务状态</h2>
-            <div id="service-badge" class="badge badge-inactive">获取中...</div>
+        <section class="card main-control-card">
+          <!-- Tab Navigation Headers -->
+          <div class="tabs-nav">
+            <button type="button" class="tab-btn active" data-tab="tab-status">
+              <span class="tab-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 1.1rem; height: 1.1rem; display: block;"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+              </span>
+              服务状态
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-channels">
+              <span class="tab-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 1.1rem; height: 1.1rem; display: block;"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+              </span>
+              通道配置
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-templates">
+              <span class="tab-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 1.1rem; height: 1.1rem; display: block;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+              </span>
+              模板自定义
+            </button>
           </div>
-          <div class="status-details">
-            <div class="status-item">
-              <span class="label">LaunchAgent 载入:</span>
-              <span id="service-loaded" class="value">-</span>
-            </div>
-            <div class="status-item">
-              <span class="label">进程 PID:</span>
-              <span id="service-pid" class="value">-</span>
-            </div>
-            <div class="status-item">
-              <span class="label">日志保存:</span>
-              <span class="value">~/.ai-notice-logs/</span>
-            </div>
-          </div>
-          <div class="card-actions">
-            <button id="btn-install" class="btn btn-primary">安装并启动开机自启</button>
-            <button id="btn-uninstall" class="btn btn-danger hidden">卸载自启服务</button>
-            <button id="btn-start" class="btn btn-secondary hidden">启动</button>
-            <button id="btn-stop" class="btn btn-secondary hidden">停止</button>
-          </div>
-        </section>
 
-        <!-- Configuration Card -->
-        <section class="card glass-card config-card">
-          <h2>推送渠道配置</h2>
           <form id="config-form">
-            <!-- Port -->
-            <div class="form-group">
-              <label for="config-port">Web 控制台端口</label>
-              <input type="number" id="config-port" required value="3344">
-            </div>
-
-            <!-- Delay -->
-            <div class="form-group">
-              <label for="config-delay">检测判定延迟 (毫秒)</label>
-              <input type="number" id="config-delay" required value="1500" min="500" max="10000">
-              <small class="help-text">Antigravity 遇到 tool_calls 之后挂起超过该时间则触发手机推送</small>
-            </div>
-
-            <hr class="divider">
-
-            <!-- Bark -->
-            <div class="channel-group">
-              <div class="channel-header">
-                <label class="switch">
-                  <input type="checkbox" id="chan-bark-enabled">
-                  <span class="slider"></span>
-                </label>
-                <h3>Bark (iOS 推荐)</h3>
+            <!-- Panel 1: Status & Core Settings -->
+            <div class="tab-panel active" id="tab-status">
+              <div class="panel-header-row">
+                <h2>服务状态与控制</h2>
+                <div id="service-badge" class="badge badge-inactive">获取中...</div>
               </div>
-              <div class="channel-fields hidden-fields">
-                <div class="form-group">
-                  <label for="chan-bark-url">Bark 推送链接或 Key</label>
-                  <input type="text" id="chan-bark-url" placeholder="https://api.day.app/YOUR_KEY/ 或 仅填 Key">
+              <div class="status-details">
+                <div class="status-item">
+                  <span class="label">LaunchAgent 载入:</span>
+                  <span id="service-loaded" class="value">-</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">进程 PID:</span>
+                  <span id="service-pid" class="value">-</span>
+                </div>
+                <div class="status-item">
+                  <span class="label">日志目录:</span>
+                  <span class="value">~/.ai-notice-logs/</span>
+                </div>
+              </div>
+              <div class="card-actions">
+                <button type="button" id="btn-install" class="btn btn-primary">安装并启动自启</button>
+                <button type="button" id="btn-uninstall" class="btn btn-danger hidden">卸载自启服务</button>
+                <button type="button" id="btn-start" class="btn btn-secondary hidden">启动服务</button>
+                <button type="button" id="btn-stop" class="btn btn-secondary hidden">停止服务</button>
+              </div>
+              
+              <hr class="divider">
+              
+              <h2>网络与延迟检测</h2>
+              <div class="form-group">
+                <label for="config-port">Web 控制台端口</label>
+                <input type="number" id="config-port" required value="3344">
+              </div>
+
+              <div class="form-group">
+                <label for="config-delay">检测判定延迟 (毫秒)</label>
+                <input type="number" id="config-delay" required value="1500" min="500" max="10000">
+                <small class="help-text">智能体执行命令或待授权状态超过该时长则触发手机推送</small>
+              </div>
+            </div>
+
+            <!-- Panel 2: Channels -->
+            <div class="tab-panel" id="tab-channels">
+              <h2>推送渠道配置</h2>
+              <p class="tab-description">配置接收推送通知的客户端通道，支持同时开启多个通道进行推送。</p>
+
+              <!-- Bark -->
+              <div class="channel-group">
+                <div class="channel-header">
+                  <label class="switch">
+                    <input type="checkbox" id="chan-bark-enabled">
+                    <span class="slider"></span>
+                  </label>
+                  <h3>Bark (iOS 推荐)</h3>
+                </div>
+                <div class="channel-fields hidden-fields">
+                  <div class="form-group">
+                    <label for="chan-bark-url">Bark 推送链接或 Key</label>
+                    <input type="text" id="chan-bark-url" placeholder="https://api.day.app/YOUR_KEY/ 或 仅填 Key">
+                  </div>
+                </div>
+              </div>
+
+              <!-- PushDeer -->
+              <div class="channel-group">
+                <div class="channel-header">
+                  <label class="switch">
+                    <input type="checkbox" id="chan-pushdeer-enabled">
+                    <span class="slider"></span>
+                  </label>
+                  <h3>PushDeer (iOS/安卓)</h3>
+                </div>
+                <div class="channel-fields hidden-fields">
+                  <div class="form-group">
+                    <label for="chan-pushdeer-key">PushKey</label>
+                    <input type="text" id="chan-pushdeer-key" placeholder="填入 PushKey">
+                  </div>
+                </div>
+              </div>
+
+              <!-- ServerChan -->
+              <div class="channel-group">
+                <div class="channel-header">
+                  <label class="switch">
+                    <input type="checkbox" id="chan-serverchan-enabled">
+                    <span class="slider"></span>
+                  </label>
+                  <h3>Server酱 (微信推送)</h3>
+                </div>
+                <div class="channel-fields hidden-fields">
+                  <div class="form-group">
+                    <label for="chan-serverchan-key">SendKey</label>
+                    <input type="text" id="chan-serverchan-key" placeholder="填入 SCT 开头的 SendKey">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Webhook -->
+              <div class="channel-group">
+                <div class="channel-header">
+                  <label class="switch">
+                    <input type="checkbox" id="chan-webhook-enabled">
+                    <span class="slider"></span>
+                  </label>
+                  <h3>自定义 Webhook</h3>
+                </div>
+                <div class="channel-fields hidden-fields">
+                  <div class="form-group">
+                    <label for="chan-webhook-url">Webhook URL</label>
+                    <input type="url" id="chan-webhook-url" placeholder="https://your-api.com/endpoint">
+                  </div>
+                  <div class="form-group">
+                    <label for="chan-webhook-method">请求方法</label>
+                    <select id="chan-webhook-method">
+                      <option value="POST">POST (JSON)</option>
+                      <option value="GET">GET (Query String)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- PushDeer -->
-            <div class="channel-group">
-              <div class="channel-header">
-                <label class="switch">
-                  <input type="checkbox" id="chan-pushdeer-enabled">
-                  <span class="slider"></span>
-                </label>
-                <h3>PushDeer (iOS/安卓)</h3>
+            <!-- Panel 3: Templates -->
+            <div class="tab-panel" id="tab-templates">
+              <h2>消息内容模板自定义</h2>
+              <p class="tab-description">通过定义通知消息模板，个性化展示推送到移动端的文字细节。</p>
+              
+              <div class="form-group">
+                <label for="template-title">推送标题模板</label>
+                <input type="text" id="template-title" required placeholder="Antigravity 需要您的确认">
+                <small class="help-text">支持占位符: <code>{step}</code> (步数), <code>{tools}</code> (工具), <code>{session}</code> (会话ID), <code>{time}</code> (时间), <code>{source}</code> (检测来源), <code>{status}</code> (状态)</small>
               </div>
-              <div class="channel-fields hidden-fields">
-                <div class="form-group">
-                  <label for="chan-pushdeer-key">PushKey</label>
-                  <input type="text" id="chan-pushdeer-key" placeholder="填入 PushKey">
-                </div>
-              </div>
-            </div>
-
-            <!-- ServerChan -->
-            <div class="channel-group">
-              <div class="channel-header">
-                <label class="switch">
-                  <input type="checkbox" id="chan-serverchan-enabled">
-                  <span class="slider"></span>
-                </label>
-                <h3>Server酱 (微信推送)</h3>
-              </div>
-              <div class="channel-fields hidden-fields">
-                <div class="form-group">
-                  <label for="chan-serverchan-key">SendKey</label>
-                  <input type="text" id="chan-serverchan-key" placeholder="填入 SCT 开头的 SendKey">
-                </div>
-              </div>
-            </div>
-
-            <!-- Webhook -->
-            <div class="channel-group">
-              <div class="channel-header">
-                <label class="switch">
-                  <input type="checkbox" id="chan-webhook-enabled">
-                  <span class="slider"></span>
-                </label>
-                <h3>自定义 Webhook</h3>
-              </div>
-              <div class="channel-fields hidden-fields">
-                <div class="form-group">
-                  <label for="chan-webhook-url">Webhook URL</label>
-                  <input type="url" id="chan-webhook-url" placeholder="https://your-api.com/endpoint">
-                </div>
-                <div class="form-group">
-                  <label for="chan-webhook-method">请求方法</label>
-                  <select id="chan-webhook-method">
-                    <option value="POST">POST (JSON)</option>
-                    <option value="GET">GET (Query String)</option>
-                  </select>
-                </div>
+              
+              <div class="form-group">
+                <label for="template-body">推送内容模板</label>
+                <textarea id="template-body" required rows="6" placeholder="等待您的确认..." style="resize: vertical;"></textarea>
+                <small class="help-text">支持占位符: <code>{step}</code>, <code>{tools}</code>, <code>{details}</code> (调用明细), <code>{session}</code>, <code>{time}</code>, <code>{source}</code>, <code>{status}</code></small>
               </div>
             </div>
 
             <div class="form-actions">
-              <button type="submit" id="btn-save-config" class="btn btn-save">保存配置</button>
-              <button type="button" id="btn-test-push" class="btn btn-test">发送测试消息</button>
+              <button type="submit" id="btn-save-config" class="btn btn-save">
+                <span class="btn-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 0.95rem; height: 0.95rem; display: block;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                </span>
+                保存全部配置
+              </button>
+              <button type="button" id="btn-test-push" class="btn btn-test">
+                <span class="btn-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 0.95rem; height: 0.95rem; display: block;"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </span>
+                发送模板测试推送
+              </button>
             </div>
           </form>
         </section>
@@ -157,7 +206,7 @@
 
       <!-- Right Panel: Live Logs -->
       <div class="panel-right">
-        <section class="card glass-card log-card">
+        <section class="card log-card">
           <div class="log-header">
             <h2>运行日志 & 活动脉冲</h2>
             <div class="log-status">
@@ -167,10 +216,39 @@
           </div>
           <div class="terminal-container">
             <div class="terminal-header">
-              <span class="dot red"></span>
-              <span class="dot yellow"></span>
-              <span class="dot green"></span>
-              <span class="terminal-title">bash — ai-notice daemon</span>
+              <div class="header-left">
+                <span class="dot red"></span>
+                <span class="dot yellow"></span>
+                <span class="dot green"></span>
+                <span class="terminal-title">bash — ai-notice daemon</span>
+              </div>
+            </div>
+            <!-- Interactive Toolbar for filtering and searching -->
+            <div class="terminal-toolbar">
+              <div class="toolbar-left">
+                <select id="log-filter-level" class="toolbar-select">
+                  <option value="ALL">全部级别</option>
+                  <option value="INFO">INFO (信息)</option>
+                  <option value="WARN">WARN (警告)</option>
+                  <option value="ERROR">ERROR (错误)</option>
+                  <option value="PUSH">PUSH (推送)</option>
+                </select>
+                <input type="text" id="log-search-input" placeholder="检索日志内容..." class="toolbar-search">
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="btn-lock-scroll" class="toolbar-btn active-btn" title="锁定/解锁自动滚动">
+                  <span class="btn-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 0.85rem; height: 0.85rem; display: block;"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+                  </span>
+                  自动滚动
+                </button>
+                <button type="button" id="btn-clear-log" class="toolbar-btn" title="清空终端日志">
+                  <span class="btn-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 0.85rem; height: 0.85rem; display: block;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                  </span>
+                  清屏
+                </button>
+              </div>
             </div>
             <div id="terminal-output" class="terminal-body">
               <div class="log-line system-line">[SYSTEM] 欢迎使用 AI-Notice，正在接收运行日志...</div>
@@ -181,7 +259,7 @@
     </main>
     
     <footer class="app-footer">
-      <p>AI-Notice &copy; 2026. Designed for Codex Antigravity workflows.</p>
+      <p>AI-Notice &copy; 2026. Designed with premium minimalist standards.</p>
     </footer>
   </div>
 

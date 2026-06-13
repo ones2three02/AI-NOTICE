@@ -5,6 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
+    "build:bun": "mkdir -p dist-release && cp -r public dist-release/ && bun build --compile --minify ./src/index.ts --outfile ./dist-release/ai-notice",
     "start": "node dist/index.js",
     "dev": "tsc && (tsc -w & node --watch dist/index.js)",
     "test": "echo \"Error: no test specified\" && exit 1"
