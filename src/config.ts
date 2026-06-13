@@ -9,6 +9,11 @@ export interface PushChannelConfig {
   method?: 'GET' | 'POST';
 }
 
+export interface MessageTemplateConfig {
+  titleTemplate?: string;
+  bodyTemplate?: string;
+}
+
 export interface AppConfig {
   port: number;
   channels: {
@@ -18,6 +23,7 @@ export interface AppConfig {
     webhook?: PushChannelConfig;
   };
   delayMs: number;
+  templates?: MessageTemplateConfig;
 }
 
 const CONFIG_PATH = path.join(os.homedir(), '.ai-notice.json');
@@ -43,7 +49,11 @@ const DEFAULT_CONFIG: AppConfig = {
       method: 'POST'
     }
   },
-  delayMs: 1500
+  delayMs: 1500,
+  templates: {
+    titleTemplate: '[AI-Notice] 智能体执行挂起 · 等待确认 (第 {step} 步)',
+    bodyTemplate: '====================================\n  AI-NOTICE 状态告警 (SESSION PENDING)\n====================================\n会话编号: {session}\n执行步数: Step #{step}\n触发时间: {time}\n检测通道: {source}\n当前状态: ⚠️ {status}\n\n------------------------------------\n  工 具 调 用 明 细 (TOOL CALLS)\n------------------------------------\n{details}\n\n------------------------------------\n  说 明\n------------------------------------\n当前任务正在请求敏感工具授权或正在交互提问，系统已临时挂起进程。请回到电脑前完成授权以继续执行。'
+  }
 };
 
 export function loadConfig(): AppConfig {
@@ -58,6 +68,10 @@ export function loadConfig(): AppConfig {
         channels: {
           ...DEFAULT_CONFIG.channels,
           ...loaded.channels
+        },
+        templates: {
+          ...DEFAULT_CONFIG.templates,
+          ...loaded.templates
         }
       };
     }

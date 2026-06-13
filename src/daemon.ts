@@ -31,8 +31,11 @@ export function getServiceStatus(): { loaded: boolean; pid?: number; lastExitCod
 }
 
 export function installService(): void {
-  const nodePath = process.execPath;
-  const scriptPath = path.join(PROJECT_DIR, 'dist', 'index.js');
+  // Detect if running from a packaged executable
+  const isPackaged = !process.execPath.endsWith('node') && !process.execPath.endsWith('bun');
+  
+  const executablePath = process.execPath;
+  const workingDir = isPackaged ? path.dirname(executablePath) : PROJECT_DIR;
   const logDir = path.join(os.homedir(), '.ai-notice-logs');
   
   if (!fs.existsSync(logDir)) {
@@ -42,6 +45,13 @@ export function installService(): void {
   const logPath = path.join(logDir, 'service.log');
   const errLogPath = path.join(logDir, 'service.err.log');
 
+  // If packaged, we run the executable directly. Otherwise we use node/bun to run the JS entry script.
+  const programArguments = isPackaged 
+    ? [executablePath]
+    : [executablePath, path.join(PROJECT_DIR, 'dist', 'index.js')];
+
+  const argsXml = programArguments.map(arg => `        <string>${arg}</string>`).join('\n');
+
   const plistContent = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -50,9 +60,7 @@ export function installService(): void {
     <string>${SERVICE_LABEL}</string>
     <key>ProgramArguments</key>
     <array>
-        <string>${nodePath}</string>
-        <string>${scriptPath}</string>
-        <string>daemon</string>
+${argsXml}
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -63,7 +71,7 @@ export function installService(): void {
     <key>StandardErrorPath</key>
     <string>${errLogPath}</string>
     <key>WorkingDirectory</key>
-    <string>${PROJECT_DIR}</string>
+    <string>${workingDir}</string>
 </dict>
 </plist>`;
 
@@ -81,7 +89,7 @@ export function installService(): void {
     } catch (e) {}
 
     // 3. Load service
-    execSync(`launchctl load "${PLIST_PATH}"`);
+    execSync(`launchctl load -w "${PLIST_PATH}"`);
     console.log(`Service successfully installed and loaded to launchd at: ${PLIST_PATH}`);
   } catch (err: any) {
     console.error('Failed to install launchd service:', err.message || err);

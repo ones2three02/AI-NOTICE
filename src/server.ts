@@ -8,7 +8,12 @@ import { AntigravityMonitor } from './monitor.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PROJECT_DIR = path.resolve(__dirname, '..');
+
+// Detect if running from a packaged executable
+const isPackaged = !process.execPath.endsWith('node') && !process.execPath.endsWith('bun');
+const PROJECT_DIR = isPackaged 
+  ? path.dirname(process.execPath) 
+  : path.resolve(__dirname, '..');
 
 export function startWebServer(monitor?: AntigravityMonitor): void {
   const app = express();
@@ -70,11 +75,35 @@ export function startWebServer(monitor?: AntigravityMonitor): void {
   // 4. Test Notification
   app.post('/api/test', async (req, res) => {
     try {
-      const { title, body } = req.body;
-      const results = await sendNotification(
-        title || 'AI-Notice 测试推送',
-        body || '您的推送通道配置成功！这是一个测试通知。'
-      );
+      const config = loadConfig();
+      
+      const step = 99;
+      const toolNames = 'run_command, ask_permission';
+      const details = '命令: npm run test\n权限请求: write_file -> /Users/croodslee/workspace';
+      
+      const time = new Date().toLocaleString('zh-CN', { hour12: false });
+      const session = 'test-session-95e7c237';
+      const source = '测试控制台';
+      const status = '测试挂起模拟';
+
+      const titleTemplate = config.templates?.titleTemplate || 'Antigravity 需要您的确认';
+      const bodyTemplate = config.templates?.bodyTemplate || '在第 {step} 步卡住了，等待您的确认授权。详情如下：\n{details}';
+
+      const parseTemplate = (tmpl: string) => {
+        return tmpl
+          .replace(/{step}/g, String(step))
+          .replace(/{tools}/g, toolNames)
+          .replace(/{details}/g, details)
+          .replace(/{time}/g, time)
+          .replace(/{session}/g, session)
+          .replace(/{source}/g, source)
+          .replace(/{status}/g, status);
+      };
+
+      const title = parseTemplate(titleTemplate);
+      const body = parseTemplate(bodyTemplate);
+
+      const results = await sendNotification(title, body);
       res.json({ success: true, results });
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Failed to send test push' });
