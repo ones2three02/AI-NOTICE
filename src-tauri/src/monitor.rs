@@ -87,7 +87,7 @@ pub fn start_monitor(app_handle: AppHandle) -> Arc<Mutex<MonitorState>> {
     let app_clone = app_handle.clone();
     
     // Background conversation scanner & transcript stream watcher loop
-    tokio::spawn(async move {
+    tauri::async_runtime::spawn(async move {
         loop {
             scan_and_switch_convo(&state_clone, &app_clone);
             check_log_file_updates(&state_clone, &app_clone);
@@ -99,7 +99,7 @@ pub fn start_monitor(app_handle: AppHandle) -> Arc<Mutex<MonitorState>> {
     let app_db = app_handle.clone();
     
     // Background SQLite DB polling loop
-    tokio::spawn(async move {
+    tauri::async_runtime::spawn(async move {
         loop {
             check_db_status(&state_db, &app_db);
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -255,7 +255,7 @@ fn process_log_line(line_text: &str, state: &Arc<Mutex<MonitorState>>, app_handl
                     let log_clone = log.clone();
                     let state_clone = state.clone();
 
-                    tokio::spawn(async move {
+                    tauri::async_runtime::spawn(async move {
                         tokio::select! {
                             _ = tokio::time::sleep(Duration::from_millis(delay_ms)) => {
                                 {
@@ -374,7 +374,7 @@ fn check_single_db_status(convo_id: &str, db_path: &str, state: &Arc<Mutex<Monit
                     let map_key_clone = map_key.clone();
                     let state_clone = state.clone();
 
-                    tokio::spawn(async move {
+                    tauri::async_runtime::spawn(async move {
                         tokio::select! {
                             _ = tokio::time::sleep(Duration::from_millis(delay_ms)) => {
                                 {
